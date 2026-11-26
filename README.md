@@ -53,6 +53,12 @@ You can also drop an audio file onto the page. Hotkeys match the desktop app.
 URL parameters mirror the command-line flags: `?scene=5`, `?set=relativistic=1` (repeatable),
 `?noui`, `?audio=silent`.
 
+**Hosting on GitHub Pages:** the workflow in `.github/workflows/pages.yml` tests, builds and
+publishes the web app on every push to `main` that touches `web/` or the shaders. One-time setup:
+push the repository to GitHub, then go to **Settings → Pages** and set **Source** to **GitHub Actions**.
+The site appears at `https://<user>.github.io/<repository>/`. You can also run it by hand from the
+**Actions** tab.
+
 **Editing shaders:** they now compile for both desktop OpenGL and WebGL2, so keep them GLSL ES
 compatible. Most importantly, there are no implicit int-to-float conversions (write `2.0`, not `2`, in float maths).
 Run both test suites after shader changes.
