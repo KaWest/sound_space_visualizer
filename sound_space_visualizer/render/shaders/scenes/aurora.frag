@@ -147,14 +147,46 @@ vec3 aurora(vec3 rd) {
     return acc * u_glow;
 }
 
-float mountain_height(float az) {
+// Mountain ridge (tan of elevation, by azimuth)
+float rock_height(float az) {
     float m = 0.5 * n1(az * 4.5 + 3.0, 1.0) + 0.25 * n1(az * 9.7, 2.0) + 0.125 * n1(az * 21.0, 3.0)
             + 0.0625 * n1(az * 47.0, 8.0);
-    m = 0.01 + 0.16 * pow(m / 0.94, 2.4);
-    // Spruce treeline: jagged triangles, present in stretches
+    return 0.01 + 0.16 * pow(m / 0.94, 2.4);
+}
+
+// Spruce treeline along the shore: jagged triangles, present in stretches
+float tree_height(float az) {
     float tri = 1.0 - abs(fract(az * 140.0 + n1(az * 35.0, 6.0) * 3.0) * 2.0 - 1.0);
-    float trees = 0.004 + 0.016 * tri * smoothstep(0.35, 0.55, n1(az * 18.0, 9.0)) * (0.6 + 0.4 * n1(az * 300.0, 4.0));
-    return max(m, trees);
+    return 0.004 + 0.016 * tri * smoothstep(0.35, 0.55, n1(az * 18.0, 9.0)) * (0.6 + 0.4 * n1(az * 300.0, 4.0));
+}
+
+// Mountains faintly lit by the aurora and the night sky, with snow on the peaks.
+vec3 mountain_color(float az, float elev, float rock, float trees) {
+    vec3 aurora_light = (u_col_low * 0.6 + u_col_mid * 0.4) * u_glow;
+    if (elev < trees) {
+        return vec3(0.0012, 0.0016, 0.0022) + aurora_light * 0.0012;   // trees stay dark
+    }
+    float height01 = clamp(elev / max(rock, 1e-3), 0.0, 1.0);          // 0 at the base, 1 on the ridge
+    // Which way the slope faces: near the crest it follows the ridgeline; lower
+    // down, spurs and gullies (2D noise) take over, so light doesn't form bands.
+    float slope = (rock_height(az + 0.006) - rock_height(az - 0.006)) / 0.012;
+    float ridge_facing = clamp(0.5 - slope * 1.2, 0.0, 1.0);
+    float spurs = n1(az * 55.0 + elev * 140.0, 41.0) * 0.65 + n1(az * 160.0 - elev * 300.0, 43.0) * 0.35;
+    float facing = mix(spurs, ridge_facing, smoothstep(0.55, 0.95, height01));
+    // Rock texture: streaky strata and scree
+    float tex = 0.6 + 0.4 * n1(az * 90.0 + elev * 40.0, 31.0) * n1(elev * 160.0 + az * 20.0, 33.0) * 2.0;
+
+    // Snow cap above a ragged snowline, streaming down gullies
+    float snowline = 0.058 + 0.014 * (n1(az * 30.0, 21.0) - 0.5);
+    float gully = 0.6 * n1(az * 220.0, 23.0) + 0.4 * n1(az * 70.0 + elev * 25.0, 25.0);
+    float snow = smoothstep(snowline - 0.003, snowline + 0.002, elev + (gully - 0.5) * 0.02);
+    snow = max(snow, smoothstep(0.012, 0.0, rock - elev) * step(snowline - 0.01, rock) * 0.8);  // ridge crest
+
+    vec3 rock_col = vec3(0.007, 0.008, 0.011) * tex * (0.45 + 0.9 * facing) * (0.55 + 0.45 * height01)
+                  + aurora_light * 0.004 * (0.4 + facing);
+    vec3 snow_col = vec3(0.040, 0.045, 0.056) * (0.5 + 0.7 * facing)
+                  + aurora_light * 0.028 * (0.5 + 0.7 * facing);
+    return mix(rock_col, snow_col, snow);
 }
 
 vec3 stars(vec3 rd) {
@@ -176,10 +208,9 @@ vec3 world(vec3 rd) {
     float az = atan(rd.x, -rd.z);
     vec3 sky = mix(vec3(0.010, 0.014, 0.028), vec3(0.0015, 0.002, 0.006), smoothstep(0.0, 0.7, elev));
     sky += vec3(0.002, 0.008, 0.004) * exp(-elev * 18.0);   // faint green airglow at the horizon
-    if (elev < mountain_height(az)) {
-        // Silhouette, faintly lit by the aurora above
-        return vec3(0.0012, 0.0016, 0.0028) + u_col_low * u_glow * 0.0015;
-    }
+    float rock = rock_height(az);
+    float trees = tree_height(az);
+    if (elev < max(rock, trees)) return mountain_color(az, elev, rock, trees);
     return sky + stars(rd) * u_star_brightness + aurora(rd);
 }
 

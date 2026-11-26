@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 screenshots/
 .DS_Store
+web/node_modules/
+web/dist/
