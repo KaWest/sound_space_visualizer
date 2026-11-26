@@ -1,0 +1,24 @@
+[project]
+name = "sound-space-visualizer"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "glfw>=2.11.0",
+    "imgui-bundle>=1.93.0",
+    "moderngl>=5.13.0",
+    "moderngl-window>=3.1.1",
+    "numpy>=2.4.6",
+    "pyglm>=2.8.4",
+    "sounddevice>=0.5.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
